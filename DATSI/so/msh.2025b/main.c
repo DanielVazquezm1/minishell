@@ -1,5 +1,6 @@
-  GNU nano 7.2                                                                                                                                                                                                                                 main.c
+                                                                                                                                                                                                                    main.c
 /*-
+GNU nano 7.2          
  * main.c
  * Minishell C source
  * Shows how to use "obtain_order" input interface function.
