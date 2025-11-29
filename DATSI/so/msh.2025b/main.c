@@ -1,3 +1,4 @@
+  GNU nano 7.2                                                                                                                                                                                                                                 main.c
 /*-
  * main.c
  * Minishell C source
@@ -18,52 +19,105 @@
  * THIS FILE IS TO BE MODIFIED
  */
 
-#include <stddef.h>			/* NULL */
-#include <stdio.h>			/* setbuf, printf */
+#include <stddef.h>     /* NULL */
+#include <stdio.h>      /* setbuf, printf */
 #include <stdlib.h>
+#include <unistd.h>      // fork, execvp
+#include <sys/wait.h>    // waitpid
+#include <sys/types.h>   // pid_t
+#include <string.h>      // strcmp
+#include <fcntl.h>    // open, creat y constantes O_RDONLY, O_WRONLY, O_CREAT, O_TRUNC
+#include <unistd.h>   // close, dup2
 
-extern int obtain_order();		/* See parser.y for description */
+extern int obtain_order();              /* See parser.y for description */
 
 int main(void)
 {
-	char ***argvv = NULL;
-	int argvc;
-	char **argv = NULL;
-	int argc;
-	char *filev[3] = { NULL, NULL, NULL };
-	int bg;
-	int ret;
+        char ***argvv = NULL;
+        int argvc;
+        char **argv = NULL;
+        int argc;
+        char *filev[3] = { NULL, NULL, NULL };
+        int bg;
+        int ret;
+        int status = 0;
+        setbuf(stdout, NULL);                   /* Unbuffered */
+        setbuf(stdin, NULL);
 
-	setbuf(stdout, NULL);			/* Unbuffered */
-	setbuf(stdin, NULL);
+        while (1) {
+                fprintf(stderr, "%s", "msh> "); /* Prompt */
+                ret = obtain_order(&argvv, filev, &bg);
+                if (ret == 0) break;            /* EOF */
+                if (ret == -1) continue;        /* Syntax error */
+                argvc = ret - 1;                /* Line */
+                if (argvc == 0) continue;       /* Empty line */
 
-	while (1) {
-		fprintf(stderr, "%s", "msh> ");	/* Prompt */
-		ret = obtain_order(&argvv, filev, &bg);
-		if (ret == 0) break;		/* EOF */
-		if (ret == -1) continue;	/* Syntax error */
-		argvc = ret - 1;		/* Line */
-		if (argvc == 0) continue;	/* Empty line */
-#if 1
-/*
- * LAS LINEAS QUE A CONTINUACION SE PRESENTAN SON SOLO
- * PARA DAR UNA IDEA DE COMO UTILIZAR LAS ESTRUCTURAS
- * argvv Y filev. ESTAS LINEAS DEBERAN SER ELIMINADAS.
- */
-		for (argvc = 0; (argv = argvv[argvc]); argvc++) {
-			for (argc = 0; argv[argc]; argc++)
-				printf("%s ", argv[argc]);
-			printf("\n");
-		}
-		if (filev[0]) printf("< %s\n", filev[0]);/* IN */
-		if (filev[1]) printf("> %s\n", filev[1]);/* OUT */
-		if (filev[2]) printf(">& %s\n", filev[2]);/* ERR */
-		if (bg) printf("&\n");
-/*
- * FIN DE LA PARTE A ELIMINAR
- */
-#endif
-	}
-	exit(0);
-	return 0;
+        argv = argvv[0];
+
+        pid_t pid = fork();//Creamos proceso hijo.
+
+        if (pid < 0) {//vemos si ha fallado el fork.
+            perror("fork");
+            continue;
+        }
+
+        if (pid == 0) { // hijo
+                int fd;
+
+
+                //REDIRECCIONES
+
+                //entrada.
+                if (filev[0]) { // si hay fichero de redirección lo usamos.
+                        fd = open(filev[0], O_RDONLY); //Abrimos fichero de entrada en solo lectura
+                        if (fd < 0) {
+                                perror(filev[0]);
+                                exit(1);//Comprobamos exito de open.
+                        }
+                        dup2(fd, 0); // redirige entrada
+                        close(fd);
+                }
+
+                //salida.
+                if (filev[1]) { //si hay fichero de redirección lo usamos.
+                        fd = creat(filev[1], 0666);//Abre y trunca si ya existe, crea si no.
+                        if (fd < 0) {
+                                perror(filev[1]);
+                                exit(1);//Comprobamos exito de open.
+                        }
+                        dup2(fd, 1); // redirige salida.
+                        close(fd);
+                }
+
+                //error.
+                if (filev[2]) { //si hay fichero de redirección lo usamos.
+                        fd = creat(filev[2], 0666);//Abre y trunca si ya existe, crea si no.
+                        if (fd < 0) {
+                                perror(filev[2]);
+                                exit(1);//Comprobamos exito de open.
+                        }
+                        dup2(fd, 2); // redirige error.
+                        close(fd);
+                }
+
+            execvp(argv[0], argv);//ejecutamos mandato.
+            perror(argv[0]); // solo si falla exec
+            exit(1);
+
+        } else { // padre
+            if (!bg) {//Si no es en segundo plano espera activamente.
+                waitpid(pid, &status, 0);
+            } else {
+                fprintf(stderr, "[%d]\n", pid);//Si es en segundo plano da su pid.
+            }
+        }
+
+   }
+return 0;
 }
+
+
+
+
+
+
