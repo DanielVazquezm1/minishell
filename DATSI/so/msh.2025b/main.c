@@ -42,7 +42,7 @@ int main(void)
         int bg;
         int ret;
         int status = 0;
-        setbuf(stdout, NULL);                   /* Unbuffered */
+        setbuf(stdout, NULL); /* esto hace que la salida y entrada no tiene buffer y que se envia directamente */
         setbuf(stdin, NULL);
 
         while (1) {
